@@ -5,13 +5,13 @@ var Core=window.SautiCore, D=window.SAUTI_COUNTRIES, P=window.SautiParams;
 var BY_ISO={};D.forEach(function(c){BY_ISO[c.iso]=c;});
 var GIVEWELL=Core.GIVEWELL_COST_PER_LIFE;
 var DEF={};Object.keys(P).forEach(function(k){DEF[k]=P[k][1];});
-var S=Object.assign({},DEF), feeA=true, feeD=true, lastMC=null, mcKey=null, SEL={};
+var S=Object.assign({},DEF), feeA=true, feeD=true, lastMC=null, mcKey=null, SEL={}, HZ=10;
 
 function usd(v){var a=Math.abs(v),s=v<0?"−":"";if(!isFinite(v))return"n/a";
  if(a>=1e9)return s+"$"+(a/1e9).toFixed(2)+"bn";if(a>=1e6)return s+"$"+(a/1e6).toFixed(a>=1e8?0:a>=1e7?1:2)+"M";
  if(a>=1e3)return s+"$"+(a/1e3).toFixed(a>=1e5?0:1)+"k";return s+"$"+a.toFixed(a<1?3:a<10?2:0);}
 function num(v){if(!isFinite(v))return"n/a";if(v>=1e9)return(v/1e9).toFixed(2)+"bn";if(v>=1e6)return(v/1e6).toFixed(v>=1e8?0:1)+"M";if(v>=1e4)return Math.round(v/1e3)+"k";return Math.round(v).toLocaleString("en-US");}
-function fv(k,v){var u=P[k][6];if(u==="USD")return v<10?"$"+v.toFixed(2):usd(v);if(u==="%")return(v%1?v.toFixed(1):v)+"%";if(u==="×")return v.toFixed(1)+"×";if(u==="yr")return k==="exitYear"?"Year "+v:v+" yrs";if(u==="min")return v+" min";if(u==="M")return v.toFixed(1)+"M";if(u==="n")return num(v);return String(v);}
+function fv(k,v){var u=P[k][6];if(k==="expand")return v?v+" a year":"Off";if(u==="USD")return v<10?"$"+v.toFixed(2):usd(v);if(u==="%")return(v%1?v.toFixed(1):v)+"%";if(u==="×")return v.toFixed(1)+"×";if(u==="yr")return k==="exitYear"?"Year "+v:v+" yrs";if(u==="min")return v+" min";if(u==="M")return v.toFixed(1)+"M";if(u==="n")return num(v);return String(v);}
 var KT={d:["d","data"],m:["m","market"],a:["a","assumption"]};
 
 document.querySelectorAll(".c[data-k]").forEach(function(el){
@@ -31,7 +31,7 @@ function excluding(){return document.getElementById("exclConflict").checked;}
 function pool(){return D.filter(function(c){return !(excluding()&&Core.CONFLICT.indexOf(c.iso)>=0);});}
 function scored(){return Core.rankCountries(D,S,{excludeConflict:excluding()});}
 function applyPreset(p){
- SEL={UGA:3};var r=scored().filter(function(x){return x.c.iso!=="UGA";});
+ SEL={UGA:3};S.expand=p==="one"?0:(S.expand||DEF.expand);var r=scored().filter(function(x){return x.c.iso!=="UGA";});
  if(p==="wave"){[4,5,5,6].forEach(function(y,i){if(r[i])SEL[r[i].c.iso]=y;});}
  if(p==="broad"){r.slice(0,14).forEach(function(x,i){SEL[x.c.iso]=Math.min(10,4+Math.floor(i/2));});}
  document.querySelectorAll(".presets button").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-p")===p);});
@@ -39,16 +39,17 @@ function applyPreset(p){
 }
 function markCustom(){document.querySelectorAll(".presets button").forEach(function(b){b.setAttribute("aria-pressed","false");});}
 function renderRank(){
- var r=scored(),h='<thead><tr><th>#</th><th>In model</th><th>Country</th><th class="n">Score</th><th class="n">Population</th><th class="n">Deaths a year</th><th class="n">Per 100k</th><th class="n">Mobile /100</th><th class="n">GDP pc</th><th class="n">Insured</th><th class="n">Contract / yr</th><th>Contract year</th></tr></thead><tbody>';
+ var r=scored(),AD=fullPlan().added,h='<thead><tr><th>#</th><th>In model</th><th>Country</th><th class="n">Score</th><th class="n">Population</th><th class="n">Deaths a year</th><th class="n">Per 100k</th><th class="n">Mobile /100</th><th class="n">GDP pc</th><th class="n">Insured</th><th class="n">Contract / yr</th><th>Contract year</th></tr></thead><tbody>';
  r.forEach(function(x,i){var c=x.c,on=SEL[c.iso]!=null,cv=contractYear(c,S),opts="";for(var y=1;y<=10;y++)opts+='<option value="'+y+'"'+(SEL[c.iso]===y?" selected":"")+'>Y'+y+'</option>';
-  h+='<tr class="'+(on?"sel":"")+'"><td class="n">'+(i+1)+'</td><td><input type="checkbox" class="chk" data-iso="'+c.iso+'"'+(on?" checked":"")+' aria-label="Include '+c.name+'"></td><td>'+c.name+'</td><td class="n">'+x.score.toFixed(0)+'</td><td class="n">'+c.pop.toFixed(c.pop<10?1:0)+'M</td><td class="n">'+num(deathsYr(c))+'</td><td class="n">'+(deathsYr(c)/(c.pop*1e6)*1e5).toFixed(0)+'</td><td class="n">'+c.mob.toFixed(0)+'</td><td class="n">'+(c.gdp?usd(c.gdp):"–")+'</td><td class="n">'+(c.ins!=null?c.ins+"%":"–")+'</td><td class="n">'+usd(cv.annual+cv.disp)+'</td><td>'+(on?'<select class="yr" data-iso="'+c.iso+'" aria-label="Contract year for '+c.name+'">'+opts+'</select>':'')+'</td></tr>';});
+  var ro=AD[c.iso]!=null;h+='<tr class="'+(on?"sel":ro?"roll":"")+'"><td class="n">'+(i+1)+'</td><td><input type="checkbox" class="chk" data-iso="'+c.iso+'"'+(on?" checked":"")+' aria-label="Include '+c.name+'"></td><td>'+c.name+'</td><td class="n">'+x.score.toFixed(0)+'</td><td class="n">'+c.pop.toFixed(c.pop<10?1:0)+'M</td><td class="n">'+num(deathsYr(c))+'</td><td class="n">'+(deathsYr(c)/(c.pop*1e6)*1e5).toFixed(0)+'</td><td class="n">'+c.mob.toFixed(0)+'</td><td class="n">'+(c.gdp?usd(c.gdp):"–")+'</td><td class="n">'+(c.ins!=null?c.ins+"%":"–")+'</td><td class="n">'+usd(cv.annual+cv.disp)+'</td><td>'+(on?'<select class="yr" data-iso="'+c.iso+'" aria-label="Contract year for '+c.name+'">'+opts+'</select>':(ro?'<span class="small mono">Y'+AD[c.iso]+' · rolling</span>':''))+'</td></tr>';});
  document.getElementById("tRank").innerHTML=h+'</tbody>';
  document.querySelectorAll('#tRank input[data-iso]').forEach(function(cb){cb.addEventListener("change",function(){var iso=cb.getAttribute("data-iso");if(cb.checked)SEL[iso]=5;else delete SEL[iso];markCustom();renderRank();update();});});
  document.querySelectorAll('#tRank select[data-iso]').forEach(function(s){s.addEventListener("change",function(){SEL[s.getAttribute("data-iso")]=parseInt(s.value,10);markCustom();update();});});
 }
 document.getElementById("exclConflict").addEventListener("change",function(){if(excluding())Object.keys(SEL).forEach(function(i){if(Core.CONFLICT.indexOf(i)>=0)delete SEL[i];});renderRank();update();});
 
-function model(x,sched){return Core.runModel(BY_ISO,x,SEL,fees(),sched);}
+function fullPlan(){return Core.expandPlan(SEL,scored().map(function(x){return x.c.iso;}),S.expand,Core.YEARS);}
+function model(x,sched){return Core.runModel(BY_ISO,x,fullPlan().plan,fees(),sched);}
 
 var cs=function(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();};
 function kk(l,v,s){return '<div class="kk"><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="s">'+(s||"")+'</div></div>';}
@@ -56,19 +57,29 @@ function nice(v){var p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return(m<=1?
 var quant=Core.quantile;
 
 function chartRev(r){
- var W=780,H=290,pl=62,pr=10,pt=12,pb=28,Y=r.yrs;
- var mx=Math.max(1,Math.max.apply(null,Y.map(function(y){return y.rev;}))),mn=Math.min(0,Math.min.apply(null,Y.map(function(y){return y.res;})));
- var st=nice((mx-mn)/4),top=Math.ceil(mx/st)*st,bot=Math.floor(mn/st)*st,y=function(v){return pt+(top-v)/(top-bot)*(H-pt-pb);},bw=(W-pl-pr)/10;
- var g='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Revenue by payer and operating result by year">';
+ var W=780,H=290,pl=62,pr=10,pt=12,pb=28,cum=0,all=r.yrs.map(function(d){cum+=d.res;return {d:d,cum:cum};});
+ var Y=HZ===5?all.slice(0,5).concat([null,all[9]]):all;
+ var vals=(HZ===5?all.slice(0,5):all);
+ var mx=Math.max(1,Math.max.apply(null,vals.map(function(o){return Math.max(o.d.rev,o.cum);}))),mn=Math.min(0,Math.min.apply(null,vals.map(function(o){return Math.min(o.d.res,o.cum);})));
+ var st=nice((mx-mn)/4),top=Math.ceil(mx/st)*st,bot=Math.floor(mn/st)*st,y=function(v){return pt+(top-v)/(top-bot)*(H-pt-pb);},bw=(W-pl-pr)/Y.length;
+ var g='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Revenue by payer, operating result and cumulative result by year">';
  for(var v=bot;v<=top+1e-9;v+=st)g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="'+cs("--line")+'"/><text x="'+(pl-8)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" font-family="IBM Plex Mono,monospace" fill="'+cs("--ink-3")+'">'+usd(v)+'</text>';
- var pts=[],c3=cs("--accent");
- Y.forEach(function(d,i){var x=pl+i*bw+bw*0.2,w=bw*0.6,a=d.gov,b=a+d.emp,c=b+d.ins;
-  g+='<rect x="'+x+'" y="'+y(a)+'" width="'+w+'" height="'+Math.max(0,y(0)-y(a))+'" fill="'+c3+'"/>';
+ var pts=[],cpts=[],c3=cs("--accent"),seg=0;
+ Y.forEach(function(o,i){
+  if(!o){g+='<text x="'+(pl+i*bw+bw/2)+'" y="'+(y(0)-6)+'" text-anchor="middle" font-size="13" fill="'+cs("--ink-3")+'">…</text>';seg=1;return;}
+  var d=o.d,x=pl+i*bw+bw*0.2,w=bw*0.6,a=d.gov,b=a+d.emp,c=b+d.ins,mark=HZ===5&&d.t===10;
+  if(mark){var yt=pt+4;g+='<rect x="'+x+'" y="'+yt+'" width="'+w+'" height="'+Math.max(0,y(0)-yt)+'" fill="'+c3+'" fill-opacity="0.75"/><rect x="'+(x-2)+'" y="'+(yt+28)+'" width="'+(w+4)+'" height="7" fill="'+cs("--surface")+'"/><text x="'+(x+w/2)+'" y="'+(yt+20)+'" text-anchor="middle" font-size="12" font-weight="600" font-family="IBM Plex Mono,monospace" fill="'+cs("--surface")+'">'+usd(d.rev)+'</text><text x="'+(x+w/2)+'" y="'+(H-9)+'" text-anchor="middle" font-size="11" font-weight="600" font-family="IBM Plex Mono,monospace" fill="'+cs("--ink")+'">Y10</text>';return;}
+  g+='<rect x="'+x+'" y="'+y(a)+'" width="'+w+'" height="'+Math.max(0,y(0)-y(a))+'" fill="'+c3+'"'+(mark?' fill-opacity="0.75"':'')+'/>';
   g+='<rect x="'+x+'" y="'+y(b)+'" width="'+w+'" height="'+Math.max(0,y(a)-y(b))+'" fill="'+cs("--series")+'"/>';
   g+='<rect x="'+x+'" y="'+y(c)+'" width="'+w+'" height="'+Math.max(0,y(b)-y(c))+'" fill="'+c3+'" fill-opacity="0.38"/>';
-  g+='<text x="'+(x+w/2)+'" y="'+(H-9)+'" text-anchor="middle" font-size="11" font-family="IBM Plex Mono,monospace" fill="'+cs("--ink-3")+'">Y'+d.t+'</text>';pts.push((x+w/2)+","+y(d.res));});
- g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="'+cs("--ink-3")+'"/><polyline points="'+pts.join(" ")+'" fill="none" stroke="'+cs("--ink")+'" stroke-width="1.8"/>';
- pts.forEach(function(p,i){var q=p.split(",");g+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+(i===9?4:2.5)+'" fill="'+cs("--ink")+'"/>';});
+  g+='<text x="'+(x+w/2)+'" y="'+(H-9)+'" text-anchor="middle" font-size="11" font-family="IBM Plex Mono,monospace" fill="'+cs(mark?"--ink":"--ink-3")+'"'+(mark?' font-weight="600"':'')+'>Y'+d.t+'</text>';
+  var P1=(x+w/2)+","+y(d.res),P2=(x+w/2)+","+y(o.cum);
+  if(seg){pts.push(null);cpts.push(null);seg=0;}pts.push(P1);cpts.push(P2);});
+ function line(arr,extra){var out="",cur=[];arr.concat([null]).forEach(function(p){if(p)cur.push(p);else{if(cur.length>1)out+='<polyline points="'+cur.join(" ")+'" fill="none" '+extra+'/>';cur=[];}});return out;}
+ g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="'+cs("--ink-3")+'"/>';
+ g+=line(cpts,'stroke="'+cs("--ink-3")+'" stroke-width="1.6" stroke-dasharray="5 4"');
+ g+=line(pts,'stroke="'+cs("--ink")+'" stroke-width="1.8"');
+ pts.filter(Boolean).forEach(function(p,i,arr){var q=p.split(",");g+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+(i===arr.length-1?4:2.5)+'" fill="'+cs("--ink")+'"/>';});
  document.getElementById("cRev").innerHTML=g+'</svg>';
 }
 function chartUnit(r){
@@ -115,13 +126,16 @@ function update(){
  document.getElementById("tgA").setAttribute("aria-pressed",feeA);document.getElementById("tgA").textContent=feeA?"Annual fee on":"Annual fee off";
  document.getElementById("tgD").setAttribute("aria-pressed",feeD);document.getElementById("tgD").textContent=feeD?"Per-dispatch fee on":"Per-dispatch fee off";
  document.querySelector('[data-k="feeCapita"]').style.opacity=feeA?1:0.45;document.querySelector('[data-k="tariffShare"]').style.opacity=feeD?1:0.45;
- var r=model(S,null),y=r.yrs[9];
+ renderRank();var r=model(S,null),y=r.yrs[HZ-1],FP=fullPlan(),nAdd=Object.keys(FP.added).length;
+ var cumH=0;r.yrs.slice(0,HZ).forEach(function(d){cumH+=d.res;});
  var names=Object.keys(SEL).sort(function(a,b){return SEL[a]-SEL[b];}).map(function(i){return byIso(i).name+" Y"+SEL[i];});
- document.getElementById("selSummary").textContent=names.length+(names.length===1?" contract: ":" contracts: ")+names.join(", ");
- document.getElementById("kRev").innerHTML=kk("Revenue, year 10",usd(y.rev),"Government "+usd(y.gov)+" · Employers "+usd(y.emp)+" · Insurers "+usd(y.ins))+kk("People covered, year 10",num(y.served),num(y.disp)+" dispatches a year")+kk("First profitable year",r.be?"Year "+r.be:"After year 10","After all costs")+kk("Peak cumulative funding",usd(-r.trough),"Before revenue covers costs");
+ document.getElementById("selSummary").textContent=names.length+(names.length===1?" planned contract: ":" planned contracts: ")+names.join(", ")+(nAdd?" · plus "+nAdd+" by rolling expansion, "+(names.length+nAdd)+" countries by year 10":"");
+ document.querySelectorAll("#hz button").forEach(function(b){b.setAttribute("aria-pressed",String(parseInt(b.getAttribute("data-h"),10)===HZ));});
+ document.getElementById("kRev").innerHTML=kk("Revenue, year "+HZ,usd(y.rev),"Government "+usd(y.gov)+" · Employers "+usd(y.emp)+" · Insurers "+usd(y.ins))+kk("People covered, year "+HZ,num(y.served),y.active+" countries · "+num(y.disp)+" dispatches a year")+kk("First profitable year",r.be&&r.be<=HZ?"Year "+r.be:"After year "+HZ,"Cumulative result by year "+HZ+": "+usd(cumH))+kk("Peak cumulative funding",usd(-r.trough),"Before revenue covers costs");
  chartRev(r);
- var h='<thead><tr><th>Year</th><th class="n">Contracts</th><th class="n">People covered</th><th class="n">Dispatches</th><th class="n">Revenue</th><th class="n">of which setup</th><th class="n">Contribution</th><th class="n">Operating result</th></tr></thead><tbody>';
- r.yrs.forEach(function(d){h+='<tr><td class="n" style="text-align:left">'+d.t+'</td><td class="n">'+d.active+'</td><td class="n">'+num(d.served)+'</td><td class="n">'+num(d.disp)+'</td><td class="n">'+usd(d.rev)+'</td><td class="n">'+usd(d.setup)+'</td><td class="n">'+usd(d.contrib)+'</td><td class="n">'+usd(d.res)+'</td></tr>';});
+ var h='<thead><tr><th>Year</th><th class="n">Contracts</th><th class="n">People covered</th><th class="n">Dispatches</th><th class="n">Revenue</th><th class="n">of which setup</th><th class="n">Contribution</th><th class="n">Operating result</th><th class="n">Cumulative result</th></tr></thead><tbody>';
+ var cum=0,cums=r.yrs.map(function(d){cum+=d.res;return cum;});
+ r.yrs.forEach(function(d,i){if(i>=HZ&&i<9)return;if(HZ===5&&i===9)h+='<tr class="gap"><td colspan="9">Year 10, for reference</td></tr>';h+='<tr><td class="n" style="text-align:left">'+d.t+'</td><td class="n">'+d.active+'</td><td class="n">'+num(d.served)+'</td><td class="n">'+num(d.disp)+'</td><td class="n">'+usd(d.rev)+'</td><td class="n">'+usd(d.setup)+'</td><td class="n">'+usd(d.contrib)+'</td><td class="n">'+usd(d.res)+'</td><td class="n">'+usd(cums[i])+'</td></tr>';});
  document.getElementById("tYears").innerHTML=h+'</tbody>';
  var cmY=y.rev?y.contrib/y.rev:0, fixC=S.staffPerCentre*S.staffSalary*1.4*12;
  document.getElementById("kUnit").innerHTML=kk("Cost per dispatch","$"+r.varCost.toFixed(2),"AI inference $"+r.aiPerCall.toFixed(3))+kk("Govt fee per dispatch","$"+r.priceD.toFixed(2),feeD?"Contribution $"+(r.priceD-r.varCost).toFixed(2):"Fee switched off")+kk("Contribution margin, year 10",(cmY*100).toFixed(0)+"%","Before fixed and central costs")+kk("Staff cost per centre","$"+num(fixC)+"/yr","Plus country team $"+num(S.countryLead*12)+"/yr");
@@ -147,9 +161,9 @@ function markStale(){
 
 function currentKey(){return JSON.stringify([S,SEL,feeA,feeD]);}
 function runMC(){
- var o=Core.runMonteCarlo(BY_ISO,S,SEL,fees(),{runs:1000,seed:2026}),N=o.runs;
+ var FPm=fullPlan().plan,o=Core.runMonteCarlo(BY_ISO,S,FPm,fees(),{runs:1000,seed:2026}),N=o.runs;
  mcKey=currentKey();
- var defs=[["Contracts signed by year 10","signed",function(v){return Math.round(v)+" of "+Object.keys(SEL).length;},0],["Revenue, year 10","rev",usd,0],["Operating result, year 10","res",usd,0],["Deaths averted, 10 years","deaths",num,0],["Cost per DALY","cpdaly",usd,1],["Return multiple","moic",function(v){return v.toFixed(2)+"×";},0],["First profitable year","be",function(v){return v>10?"after Y10":"Year "+Math.round(v);},1]];
+ var defs=[["Contracts signed by year 10","signed",function(v){return Math.round(v)+" of "+Object.keys(FPm).length;},0],["Revenue, year 10","rev",usd,0],["Operating result, year 10","res",usd,0],["Deaths averted, 10 years","deaths",num,0],["Cost per DALY","cpdaly",usd,1],["Return multiple","moic",function(v){return v.toFixed(2)+"×";},0],["First profitable year","be",function(v){return v>10?"after Y10":"Year "+Math.round(v);},1]];
  var h='<thead><tr><th>Outcome</th><th class="n">Cautious (P10)</th><th class="n">Median</th><th class="n">Strong (P90)</th></tr></thead><tbody>';
  defs.forEach(function(d){var a=o[d[1]],lo=d[3]?0.9:0.1,hi=d[3]?0.1:0.9;h+='<tr><td>'+d[0]+'</td><td class="n">'+d[2](quant(a,lo))+'</td><td class="n">'+d[2](quant(a,0.5))+'</td><td class="n">'+d[2](quant(a,hi))+'</td></tr>';});
  document.getElementById("mcTable").innerHTML=h+'</tbody>';document.getElementById("mcWrap").hidden=false;
@@ -163,6 +177,7 @@ document.querySelectorAll(".presets button").forEach(function(b){b.addEventListe
 document.getElementById("tgA").addEventListener("click",function(){if(feeA&&!feeD)return;feeA=!feeA;renderRank();update();});
 document.getElementById("tgD").addEventListener("click",function(){if(feeD&&!feeA)return;feeD=!feeD;renderRank();update();});
 document.getElementById("runMC").addEventListener("click",runMC);
+document.querySelectorAll("#hz button").forEach(function(b){b.addEventListener("click",function(){HZ=parseInt(b.getAttribute("data-h"),10);update();});});
 document.getElementById("reset").addEventListener("click",function(){S=Object.assign({},DEF);feeA=true;feeD=true;lastMC=null;mcKey=null;document.getElementById("mcWrap").hidden=true;applyPreset("wave");});
 document.querySelectorAll('#countries input[type=range]').forEach(function(i){i.addEventListener("input",renderRank);});
 ["i-feePerCentre","i-feeCapita","i-tariffShare","i-capture","i-peoplePerCentre","i-injPerDeath","i-obsCompl","i-otherInc","i-kes"].forEach(function(id){var e=document.getElementById(id);if(e)e.addEventListener("change",renderRank);});

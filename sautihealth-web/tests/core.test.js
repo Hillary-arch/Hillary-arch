@@ -134,3 +134,21 @@ test("signing probability of 100% reproduces the plan exactly", () => {
   assert.equal(signed, 2);
   assert.deepEqual(sched, { UGA: { sign: 3, lost: Core.NEVER }, KEN: { sign: 5, lost: Core.NEVER } });
 });
+
+test("rolling expansion adds next-ranked countries after the last planned year", () => {
+  const ranked = ["UGA", "KEN", "TZA", "RWA", "GHA", "ZMB", "NGA", "MWI"];
+  const { plan, added } = Core.expandPlan({ UGA: 3, KEN: 4 }, ranked, 2.5, 10);
+  assert.equal(plan.UGA, 3);
+  assert.equal(plan.KEN, 4);
+  assert.deepEqual(added, { TZA: 5, RWA: 5, GHA: 6, ZMB: 6, NGA: 6, MWI: 7 });
+  assert.deepEqual(Core.expandPlan({ UGA: 3 }, ranked, 0, 10).added, {});
+  assert.deepEqual(Core.expandPlan({}, ranked, 2, 10).added, {});
+});
+
+test("with rolling expansion, revenue keeps rising after the first wave saturates", () => {
+  const base = { UGA: 3, KEN: 4, TZA: 5, RWA: 5, GHA: 6 };
+  const ranked = Core.rankCountries(COUNTRIES, DEFAULTS, { excludeConflict: true }).map((r) => r.c.iso);
+  const plan = Core.expandPlan(base, ranked, 2.5, 10).plan;
+  const y = Core.runModel(BY_ISO, DEFAULTS, plan, BOTH).yrs;
+  for (let t = 7; t < 10; t++) assert.ok(y[t].rev > y[t - 1].rev);
+});

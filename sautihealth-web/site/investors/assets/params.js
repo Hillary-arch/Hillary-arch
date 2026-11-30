@@ -10,6 +10,7 @@
   return {
  rampYears:["Years from signing to full national scope",3,1,8,1,"a","yr","Ghana launched nationally within a year of contract; Nigeria scaled to 34 states in about four."],
  capture:["Share of emergencies reaching the system",25,5,80,1,"a","%","In areas under contract."],
+ expand:["New countries a year after the planned contracts",2.5,0,5,0.5,"a","n","Rolling expansion: each country levels off once fully covered, so growth comes from entering the next-ranked countries."],
  peoplePerCentre:["People per dispatch centre",4.3,1,10,0.1,"m","M","Uganda plans 12 regional centres for about 51 million people."],
  feePerCentre:["Setup fee per centre",150000,25000,600000,5000,"a","USD","Integration, language models, responder network, training."],
  feeCapita:["Annual service fee per person covered",0.08,0.01,0.5,0.01,"m","USD","Ghana's national drone service: about USD 0.10 per person a year [15]."],

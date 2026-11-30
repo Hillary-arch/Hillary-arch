@@ -153,6 +153,40 @@
       .sort(function (a, b) { return b.score - a.score; });
   }
 
+  /**
+   * Extend a contract plan with rolling expansion.
+   * Each country saturates after its rollout, so growth comes from entering new
+   * countries. From the year after the last planned contract, add perYear new
+   * countries a year (fractions accumulate) in ranking order, skipping countries
+   * already planned.
+   * @param {Object} plan     iso3 -> planned contract year
+   * @param {string[]} ranked iso3 codes, best first
+   * @param {number} perYear  new countries a year, may be fractional
+   * @param {number} [years]  horizon, defaults to YEARS
+   * @returns {{plan:Object, added:Object}} the full plan and the countries added
+   */
+  function expandPlan(plan, ranked, perYear, years) {
+    var H = years || YEARS;
+    var full = Object.assign({}, plan);
+    var added = {};
+    var planned = Object.keys(plan);
+    if (!planned.length || !(perYear > 0)) return { plan: full, added: added };
+    var last = planned.reduce(function (m, iso) { return Math.max(m, plan[iso]); }, 0);
+    var queue = ranked.filter(function (iso) { return full[iso] == null; });
+    var target = 0;
+    var count = 0;
+    for (var t = last + 1; t <= H && queue.length; t++) {
+      target += perYear;
+      while (count < Math.floor(target + 1e-9) && queue.length) {
+        var iso = queue.shift();
+        full[iso] = t;
+        added[iso] = t;
+        count++;
+      }
+    }
+    return { plan: full, added: added };
+  }
+
   // ------------------------------------------------------------ main model
 
   /**
@@ -337,6 +371,7 @@
     dispatchPrice: dispatchPrice,
     contractValue: contractValue,
     rankCountries: rankCountries,
+    expandPlan: expandPlan,
     runModel: runModel,
     sampleSchedule: sampleSchedule,
     sampleInputs: sampleInputs,

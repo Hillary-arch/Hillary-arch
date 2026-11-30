@@ -132,6 +132,7 @@
           <p class="small">Contract years are set per country in the Countries section.</p>
           <div class="c" data-k="rampYears"></div>
           <div class="c" data-k="capture"></div>
+          <div class="c" data-k="expand"></div>
         </details>
         <details class="g" open>
           <summary>Government fees</summary>
@@ -213,10 +214,10 @@
           <button role="tab" id="t-how" aria-selected="false" aria-controls="v-how">Method</button>
         </div>
         <div class="view" id="v-rev" role="tabpanel" aria-labelledby="t-rev">
-          <p class="small" style="margin-bottom:12px">On plan: every contract signs in its planned year. Run the Monte Carlo below to see the effect of delays and lost contracts.</p>
+          <div class="hzrow"><p class="small">On plan: every contract signs in its planned year. Run the Monte Carlo below to see the effect of delays and lost contracts.</p><div class="seg" id="hz" role="group" aria-label="Time horizon"><button type="button" data-h="5" aria-pressed="false">5 years</button><button type="button" data-h="10" aria-pressed="true">10 years</button></div></div>
           <div class="ks" id="kRev"></div>
           <div class="chart" id="cRev"></div>
-          <div class="legend"><span><i style="background:var(--accent)"></i>Government</span><span><i style="background:var(--series)"></i>Employers</span><span><i style="background:color-mix(in srgb,var(--accent) 40%,var(--surface))"></i>Insurers</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Operating result</span></div>
+          <div class="legend"><span><i style="background:var(--accent)"></i>Government</span><span><i style="background:var(--series)"></i>Employers</span><span><i style="background:color-mix(in srgb,var(--accent) 40%,var(--surface))"></i>Insurers</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Operating result</span><span><i style="background:none;border-top:2px dashed var(--ink-3);height:0;vertical-align:3px"></i>Cumulative result</span></div>
           <div class="tbl" style="margin-top:16px"><table class="t" id="tYears"></table></div>
         </div>
         <div class="view" id="v-unit" role="tabpanel" aria-labelledby="t-unit" hidden>
